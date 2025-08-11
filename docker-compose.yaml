@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  postgres-master:
+    image: postgres:15
+    environment:
+      POSTGRES_PASSWORD: masterpass
+    volumes:
+      - ./databases/master/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - auth-net
+
+  postgres-replica:
+    image: postgres:15
+    environment:
+      POSTGRES_PASSWORD: replicapass
+    volumes:
+      - ./databases/replica/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5433:5432"
+    networks:
+      - auth-net
+
+  config-server:
+    build: ./config-server
+    ports:
+      - "8888:8888"
+    environment:
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://localhost:8888
+      - SPRING_PROFILES_ACTIVE=native
+    volumes:
+      - ./config-repo:/config-repo
+
+  eureka-server:
+    build: ./eurica-server
+    ports:
+      - "8761:8761"
+    depends_on:
+      - config-server
+    environment:
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - SPRING_PROFILES_ACTIVE=native
+
+networks:
+  auth-net:
+    driver: bridge
